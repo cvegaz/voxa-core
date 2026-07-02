@@ -1,0 +1,22 @@
+[project]
+name = "voxa-core"
+version = "0.1.0"
+description = "Reusable narration to structured-data engine: transcription, LLM extraction/enrichment, response parsing, and Excel export."
+requires-python = ">=3.11"
+dependencies = ["openai>=1.6.0", "pydantic>=2.5.0", "openpyxl>=3.1.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4.0", "pytest-asyncio>=0.23.0", "hypothesis>=6.92.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Matches the source repo (Voxa's pytest.ini sets no asyncio_mode, i.e. the
+# pytest-asyncio default "strict"); every async test carries @pytest.mark.asyncio.
+asyncio_mode = "strict"
