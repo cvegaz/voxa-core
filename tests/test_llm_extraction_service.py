@@ -72,6 +72,29 @@ class TestLLMExtractionServiceExtract:
         assert kwargs["temperature"] == 0
 
     @pytest.mark.asyncio
+    async def test_extract_uses_default_model(self, service, mock_client):
+        """Without an override the default model (gpt-4o-mini) is used."""
+        mock_client.chat.completions.create = AsyncMock(
+            return_value=_make_message_response('{"a": "b"}')
+        )
+
+        await service.extract("prompt")
+
+        assert mock_client.chat.completions.create.call_args.kwargs["model"] == "gpt-4o-mini"
+
+    @pytest.mark.asyncio
+    async def test_extract_uses_custom_model(self, mock_client):
+        """A model passed to the constructor overrides the default."""
+        svc = LLMExtractionService(client=mock_client, model="gpt-4o")
+        mock_client.chat.completions.create = AsyncMock(
+            return_value=_make_message_response('{"a": "b"}')
+        )
+
+        await svc.extract("prompt")
+
+        assert mock_client.chat.completions.create.call_args.kwargs["model"] == "gpt-4o"
+
+    @pytest.mark.asyncio
     async def test_extract_sends_prompt_to_model(self, service, mock_client):
         """Test that extract() sends the given prompt to the OpenAI API."""
         prompt = "Extract the following fields from the transcribed text..."

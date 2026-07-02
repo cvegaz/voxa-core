@@ -19,16 +19,24 @@ class LLMExtractionService:
     RETRY_DELAYS = [1, 3]  # seconds for retry 1 and retry 2
     MODEL = "gpt-4o-mini"
 
-    def __init__(self, client: openai.AsyncOpenAI | None = None):
-        """Initialize with an optional pre-configured OpenAI client.
+    def __init__(
+        self,
+        client: openai.AsyncOpenAI | None = None,
+        model: str | None = None,
+    ):
+        """Initialize with an optional pre-configured OpenAI client and model.
 
         Args:
             client: An AsyncOpenAI client instance. If None, a new client
                     is created using the OPENAI_API_KEY env variable.
+            model: The chat model to use. Defaults to ``MODEL`` (gpt-4o-mini).
+                   A product can pass a stronger model (e.g. "gpt-4o") when
+                   extraction quality matters more than cost.
         """
         self._client = client or openai.AsyncOpenAI(
             api_key=os.environ.get("OPENAI_API_KEY", ""),
         )
+        self._model = model or self.MODEL
 
     def _is_transient_error(self, error: Exception) -> bool:
         """Determine if an error is transient and worth retrying.
@@ -61,7 +69,7 @@ class LLMExtractionService:
         for attempt in range(1 + self.MAX_RETRIES):
             try:
                 completion = await self._client.chat.completions.create(
-                    model=self.MODEL,
+                    model=self._model,
                     max_tokens=1024,
                     temperature=0,
                     messages=[{"role": "user", "content": prompt}],
