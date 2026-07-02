@@ -81,7 +81,11 @@ class WhisperTranscriptionService:
         return False
 
     async def transcribe(
-        self, audio_file: bytes, mime_type: str, language: str | None = None
+        self,
+        audio_file: bytes,
+        mime_type: str,
+        language: str | None = None,
+        prompt: str | None = None,
     ) -> str:
         """Send audio to Whisper API and return the transcribed text.
 
@@ -90,6 +94,10 @@ class WhisperTranscriptionService:
             mime_type: The MIME type of the audio (e.g., "audio/webm").
             language: ISO-639-1 code of the expected spoken language (e.g. "es",
                 "en"). Defaults to ``DEFAULT_LANGUAGE`` when not provided.
+            prompt: Optional text that biases recognition toward a domain
+                vocabulary/style (Whisper's ``prompt`` parameter). Products pass a
+                glossary of expected jargon so uncommon terms are transcribed
+                correctly. Omitted from the request when not provided.
 
         Returns:
             The transcribed text string.
@@ -108,11 +116,19 @@ class WhisperTranscriptionService:
                 file_obj = io.BytesIO(audio_file)
                 file_obj.name = filename
 
+                create_kwargs = {
+                    "model": self.MODEL,
+                    "file": (filename, file_obj, mime_type),
+                    "language": language,
+                    "temperature": 0,
+                }
+                # Only send the vocabulary prompt when provided, so the default
+                # path (and its tests) stays a plain request.
+                if prompt:
+                    create_kwargs["prompt"] = prompt
+
                 transcription = await self._client.audio.transcriptions.create(
-                    model=self.MODEL,
-                    file=(filename, file_obj, mime_type),
-                    language=language,
-                    temperature=0,
+                    **create_kwargs
                 )
 
                 text = transcription.text.strip() if transcription.text else ""
