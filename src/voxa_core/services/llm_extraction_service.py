@@ -63,6 +63,7 @@ class LLMExtractionService:
                 completion = await self._client.chat.completions.create(
                     model=self.MODEL,
                     max_tokens=1024,
+                    temperature=0,
                     messages=[{"role": "user", "content": prompt}],
                 )
 

@@ -60,6 +60,18 @@ class TestLLMExtractionServiceExtract:
         mock_client.chat.completions.create.assert_called_once()
 
     @pytest.mark.asyncio
+    async def test_extract_uses_temperature_zero(self, service, mock_client):
+        """Extraction is deterministic: temperature=0 is sent to the API."""
+        mock_client.chat.completions.create = AsyncMock(
+            return_value=_make_message_response('{"a": "b"}')
+        )
+
+        await service.extract("prompt")
+
+        kwargs = mock_client.chat.completions.create.call_args.kwargs
+        assert kwargs["temperature"] == 0
+
+    @pytest.mark.asyncio
     async def test_extract_sends_prompt_to_model(self, service, mock_client):
         """Test that extract() sends the given prompt to the OpenAI API."""
         prompt = "Extract the following fields from the transcribed text..."
