@@ -222,3 +222,56 @@ class TestEmptyJSONObject:
         result = parser.parse(raw, schema)
 
         assert result == {"Campo": ""}
+
+
+class TestSparseMode:
+    """Tests for fill_missing=False (sparse): missing/null columns are omitted."""
+
+    def test_missing_key_is_omitted(self, parser, sample_schema):
+        """A schema column absent from the JSON does not appear in the result."""
+        raw = json.dumps({"Nombre": "Ana", "Ciudad": "Barcelona"})
+        result = parser.parse(raw, sample_schema, fill_missing=False)
+
+        assert result == {"Nombre": "Ana", "Ciudad": "Barcelona"}
+        assert "Edad" not in result
+
+    def test_null_value_is_omitted(self, parser, sample_schema):
+        """An explicit null is treated as absent and omitted."""
+        raw = json.dumps({"Nombre": "Ana", "Edad": None, "Ciudad": "Barcelona"})
+        result = parser.parse(raw, sample_schema, fill_missing=False)
+
+        assert "Edad" not in result
+        assert result == {"Nombre": "Ana", "Ciudad": "Barcelona"}
+
+    def test_empty_object_yields_empty_dict(self, parser, sample_schema):
+        """No mentioned fields -> empty dict (no courtesy keys)."""
+        result = parser.parse(json.dumps({}), sample_schema, fill_missing=False)
+
+        assert result == {}
+
+    def test_unknown_keys_still_dropped(self, parser, sample_schema):
+        """Keys not in the schema are dropped even in sparse mode (whitelist)."""
+        raw = json.dumps({"Nombre": "Ana", "not_a_column": "x"})
+        result = parser.parse(raw, sample_schema, fill_missing=False)
+
+        assert result == {"Nombre": "Ana"}
+
+    def test_present_date_still_normalized(self, parser):
+        """A present date-typed value is normalized in sparse mode too."""
+        schema = ColumnSchema(
+            columns=[
+                ColumnDef(index=1, name="Charla", data_type="texto", example_value="Intro"),
+                ColumnDef(index=2, name="Fecha", data_type="fecha DD/MM/YYYY", example_value="01/01/2020"),
+            ]
+        )
+        raw = json.dumps({"Fecha": "17/09/2026"})
+        result = parser.parse(raw, schema, fill_missing=False)
+
+        assert result == {"Fecha": "17-sep-2026"}
+
+    def test_dense_remains_the_default(self, parser, sample_schema):
+        """Omitting fill_missing keeps the dense behavior (regression guard)."""
+        raw = json.dumps({"Nombre": "Ana"})
+        result = parser.parse(raw, sample_schema)
+
+        assert result == {"Nombre": "Ana", "Edad": "", "Ciudad": ""}
