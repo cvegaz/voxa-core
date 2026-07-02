@@ -275,3 +275,26 @@ class TestSparseMode:
         result = parser.parse(raw, sample_schema)
 
         assert result == {"Nombre": "Ana", "Edad": "", "Ciudad": ""}
+
+
+class TestLenientParsing:
+    """The parser tolerates markdown fences and prose around the JSON object."""
+
+    def test_json_in_code_fence(self, parser, sample_schema):
+        raw = '```json\n{"Nombre": "Ana", "Edad": "25", "Ciudad": "Lima"}\n```'
+        result = parser.parse(raw, sample_schema)
+        assert result == {"Nombre": "Ana", "Edad": "25", "Ciudad": "Lima"}
+
+    def test_json_in_bare_fence(self, parser, sample_schema):
+        raw = '```\n{"Nombre": "Ana"}\n```'
+        result = parser.parse(raw, sample_schema, fill_missing=False)
+        assert result == {"Nombre": "Ana"}
+
+    def test_json_wrapped_in_prose(self, parser, sample_schema):
+        raw = 'Claro, aquí está: {"Nombre": "Ana", "Edad": "30"} ¡Listo!'
+        result = parser.parse(raw, sample_schema, fill_missing=False)
+        assert result == {"Nombre": "Ana", "Edad": "30"}
+
+    def test_still_raises_when_no_json(self, parser, sample_schema):
+        with pytest.raises(LLMInvalidResponseError):
+            parser.parse("no hay datos aquí", sample_schema)

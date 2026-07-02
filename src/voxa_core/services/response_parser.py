@@ -1,6 +1,7 @@
 """ResponseParser service for parsing and validating the LLM's JSON responses."""
 
 import json
+import re
 
 from voxa_core.models import ColumnSchema
 from voxa_core.date_normalizer import is_date_type, normalize_date_value
@@ -41,12 +42,7 @@ class ResponseParser:
         Raises:
             LLMInvalidResponseError: If raw_response is not valid JSON.
         """
-        try:
-            parsed = json.loads(raw_response)
-        except (json.JSONDecodeError, TypeError) as e:
-            raise LLMInvalidResponseError(
-                detail=f"La respuesta del LLM no es JSON válido: {e}"
-            )
+        parsed = self._loads_lenient(raw_response)
 
         if not isinstance(parsed, dict):
             raise LLMInvalidResponseError(
@@ -67,3 +63,30 @@ class ResponseParser:
             result[column.name] = text
 
         return result
+
+    def _loads_lenient(self, raw_response: str) -> object:
+        """Parse JSON tolerantly: models often wrap the object in a ```json fence or
+        surround it with prose. Try the raw string, then a fence-stripped version,
+        then the first ``{`` … last ``}`` slice. Raise if none parse.
+        """
+        candidates = [raw_response]
+        if isinstance(raw_response, str):
+            text = raw_response.strip()
+            if text.startswith("```"):
+                unfenced = re.sub(r"^```[a-zA-Z0-9]*\n?", "", text)
+                unfenced = re.sub(r"\n?```\s*$", "", unfenced).strip()
+                candidates.append(unfenced)
+            start, end = text.find("{"), text.rfind("}")
+            if start != -1 and end > start:
+                candidates.append(text[start : end + 1])
+
+        for candidate in candidates:
+            try:
+                return json.loads(candidate)
+            except (json.JSONDecodeError, TypeError):
+                continue
+
+        preview = raw_response[:200] if isinstance(raw_response, str) else raw_response
+        raise LLMInvalidResponseError(
+            detail=f"La respuesta del LLM no es JSON válido: {preview!r}"
+        )
