@@ -72,6 +72,33 @@ class TestLLMExtractionServiceExtract:
         assert kwargs["temperature"] == 0
 
     @pytest.mark.asyncio
+    async def test_no_response_format_by_default(self, service, mock_client):
+        """Without configuration, response_format is NOT sent (backwards compat)."""
+        mock_client.chat.completions.create = AsyncMock(
+            return_value=_make_message_response('{"a": "b"}')
+        )
+
+        await service.extract("prompt")
+
+        kwargs = mock_client.chat.completions.create.call_args.kwargs
+        assert "response_format" not in kwargs
+
+    @pytest.mark.asyncio
+    async def test_response_format_passed_through_when_configured(self, mock_client):
+        """A configured response_format (e.g. JSON mode) is forwarded verbatim."""
+        mock_client.chat.completions.create = AsyncMock(
+            return_value=_make_message_response('{"a": "b"}')
+        )
+        service = LLMExtractionService(
+            client=mock_client, response_format={"type": "json_object"}
+        )
+
+        await service.extract("prompt con JSON")
+
+        kwargs = mock_client.chat.completions.create.call_args.kwargs
+        assert kwargs["response_format"] == {"type": "json_object"}
+
+    @pytest.mark.asyncio
     async def test_extract_uses_default_model(self, service, mock_client):
         """Without an override the default model (gpt-4o-mini) is used."""
         mock_client.chat.completions.create = AsyncMock(

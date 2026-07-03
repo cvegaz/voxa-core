@@ -23,6 +23,7 @@ class LLMExtractionService:
         self,
         client: openai.AsyncOpenAI | None = None,
         model: str | None = None,
+        response_format: dict | None = None,
     ):
         """Initialize with an optional pre-configured OpenAI client and model.
 
@@ -32,11 +33,18 @@ class LLMExtractionService:
             model: The chat model to use. Defaults to ``MODEL`` (gpt-4o-mini).
                    A product can pass a stronger model (e.g. "gpt-4o") when
                    extraction quality matters more than cost.
+            response_format: Optional OpenAI ``response_format`` payload, passed
+                    through verbatim — e.g. ``{"type": "json_object"}`` (JSON mode:
+                    the response is guaranteed to be syntactically valid JSON) or a
+                    strict ``{"type": "json_schema", ...}``. ``None`` (default)
+                    keeps free-text responses. Note OpenAI requires the word
+                    "JSON" in the prompt when JSON mode is on.
         """
         self._client = client or openai.AsyncOpenAI(
             api_key=os.environ.get("OPENAI_API_KEY", ""),
         )
         self._model = model or self.MODEL
+        self._response_format = response_format
 
     def _is_transient_error(self, error: Exception) -> bool:
         """Determine if an error is transient and worth retrying.
@@ -68,11 +76,18 @@ class LLMExtractionService:
 
         for attempt in range(1 + self.MAX_RETRIES):
             try:
+                # response_format is passed only when configured so existing
+                # callers (and their mocks) see the exact same call as before.
+                extra: dict = {}
+                if self._response_format is not None:
+                    extra["response_format"] = self._response_format
+
                 completion = await self._client.chat.completions.create(
                     model=self._model,
                     max_tokens=1024,
                     temperature=0,
                     messages=[{"role": "user", "content": prompt}],
+                    **extra,
                 )
 
                 # Extract text from response
