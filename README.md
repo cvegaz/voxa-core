@@ -49,3 +49,14 @@ dependency. The OpenAI-backed services accept an optional `AsyncOpenAI` client i
 their constructor (falling back to `OPENAI_API_KEY`), which keeps them easy to inject
 and mock. Products wire these services into their own transport, persistence, and
 prompt layers.
+
+## License
+
+voxa-core is **source-available**, not open source. It is licensed under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md): you may read, study, run, and
+build on it for any **noncommercial** purpose (personal, research, education,
+evaluation), but **commercial use is not granted** under this license.
+
+The engine powers the licensor's own commercial products (e.g. PlayPro Stats);
+the licensor retains all rights to use it commercially. **For a commercial
+license, contact Carlos Vega — <https://playprosystems.com>.**
